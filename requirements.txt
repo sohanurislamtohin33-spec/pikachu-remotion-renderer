@@ -1,3 +1,0 @@
-flask
-llama-cpp-python
-gunicorn
