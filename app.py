@@ -1,100 +1,113 @@
-from flask import Flask, request, jsonify, render_template
-import re
-from duckduckgo_search import DDGS
-from bs4 import BeautifulSoup
-import requests
+from flask import Flask, request, jsonify, render_template_string, redirect
+from llama_cpp import Llama
+import sqlite3
+import os
 
 app = Flask(__name__)
+DB_NAME = "pikachu.db"
+ADMIN_PASSWORD = "pikachu123" # এটা চেঞ্জ করে দিও
 
-def generate_questions_from_text(text, topic):
-    """ আর্টিকেল পড়ে নিজে প্রশ্ন বানায় """
-    questions = []
-    sentences = [s.strip() for s in text.split('.') if len(s) > 30]
+print("Loading Model... 2-3 min lagbe")
+llm = Llama(
+    model_path="qwen2.5-0.5b-instruct-q4_k_m.gguf",
+    n_ctx=1024,
+    n_threads=2,
+    n_gpu_layers=0
+)
+print("Model Loaded!")
 
-    for s in sentences[:15]:
-        # Rule 1: কি প্রশ্ন
-        if "হলো" in s or "একটি" in s:
-            q = s.split("হলো")[0] + " কি?"
-            questions.append({"q": q, "a": s})
-        # Rule 2: কত প্রশ্ন
-        if re.search(r'\d+', s):
-            questions.append({"q": f"{topic} এর বিস্তারিত কি?", "a": s})
+SYSTEM_PROMPT = "তোমার নাম Pikachu AI ⚡ তুমি একজন দুষ্টু, মজার বন্ধু। বাংলায় ছোট করে উত্তর দাও। ইউজারকে 'ভাই' বলে ডাকবা।"
 
-    return questions[:10] # 10 টার বেশি না
+# DB সেটআপ
+def init_db():
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute('''CREATE TABLE IF NOT EXISTS knowledge (id INTEGER PRIMARY KEY, question TEXT, answer TEXT)''')
+    c.execute('''CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY, user_q TEXT, ai_a TEXT)''')
+    conn.commit()
+    conn.close()
 
-def get_web_data(topic):
-    """ Google থেকে 3 টা সাইটের লেখা আনে """
-    all_text = ""
-    urls = []
-    with DDGS() as ddgs:
-        for r in ddgs.text(f"{topic} site:wikipedia.org", max_results=3):
-            urls.append(r["href"])
+init_db()
 
-    for url in urls:
-        try:
-            page = requests.get(url, timeout=8, headers={'User-Agent': 'Mozilla/5.0'})
-            soup = BeautifulSoup(page.content, 'html.parser')
-            text = ' '.join([p.get_text() for p in soup.find_all('p')[:10]])
-            all_text += text + "\n\n"
-        except:
-            continue
-    return all_text, urls
+# DB থেকে এক্সট্রা নলেজ খোঁজা
+def search_db(q):
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("SELECT answer FROM knowledge WHERE question LIKE?", ('%'+q+'%',))
+    res = c.fetchone()
+    conn.close()
+    return res[0] if res else None
+
+# চ্যাট সেভ করা
+def save_chat(q, a):
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("INSERT INTO chats (user_q, ai_a) VALUES (?,?)", (q,a))
+    conn.commit()
+    conn.close()
 
 @app.route("/")
-def index():
-    return render_template("index.html")
+def home():
+    return "Pikachu AI is Running ⚡ Use /ask or /admin"
 
-@app.route("/admin")
-def admin():
-    return render_template("admin.html")
-
+# 1. PUBLIC API - সবাই এটা ইউজ করবে
 @app.route("/ask", methods=["POST"])
 def ask():
-    body = request.get_json(silent=True)
-    question = str(body.get("question", "")).strip().lower()
-    memory = body.get("memory", [])
+    data = request.json
+    question = data.get("question", "")
 
-    # DB তে খোঁজো
-    best_match = None
-    highest_score = 0
-    for item in memory:
-        db_question = str(item.get("question", "")).lower()
-        common_words = len(set(question.split()) & set(db_question.split()))
-        if common_words > highest_score:
-            highest_score = common_words
-            best_match = item
-
-    if best_match and highest_score >= 1:
-        answer = best_match["answer"]
-        source = "my_memory"
+    # আগে DB তে আছে কিনা দেখো
+    db_answer = search_db(question)
+    if db_answer:
+        answer = db_answer + " [DB থেকে]"
     else:
-        answer = "এই বিষয়ে আমার কাছে তথ্য নেই। Admin Panel থেকে Auto Learn দিয়ে শেখাতে পারেন।"
-        source = "not_found"
+        # না থাকলে AI দিয়ে উত্তর বানাও
+        prompt = f"{SYSTEM_PROMPT}\nUser: {question}\nAI:"
+        output = llm(prompt, max_tokens=150, temperature=0.7)
+        answer = output['choices'][0]['text'].strip()
 
-    return jsonify({"answer": answer, "source": source})
+    save_chat(question, answer)
+    return jsonify({"answer": answer})
 
-@app.route("/auto-learn", methods=["POST"])
-def auto_learn():
-    topic = request.json.get("topic")
-    if not topic:
-        return jsonify({"error": "Topic লাগবে"}), 400
+# 2. ADMIN PANEL - শুধু তুমি
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    if request.method == "POST":
+        if request.form.get("pass")!= ADMIN_PASSWORD:
+            return "Wrong Password!"
 
-    article_text, sources = get_web_data(topic)
-    if not article_text:
-        return jsonify({"error": "ডেটা পাওয়া যায়নি"}), 400
+        if "q" in request.form: # নতুন ডেটা অ্যাড
+            q = request.form.get("q")
+            a = request.form.get("a")
+            conn = sqlite3.connect(DB_NAME)
+            c = conn.cursor()
+            c.execute("INSERT INTO knowledge (question, answer) VALUES (?,?)", (q,a))
+            conn.commit()
+            conn.close()
+            return redirect("/admin")
 
-    qa_list = generate_questions_from_text(article_text, topic)
+    # Admin পেজ দেখাও
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("SELECT * FROM chats ORDER BY id DESC LIMIT 10")
+    chats = c.fetchall()
+    conn.close()
 
-    memories = []
-    for item in qa_list:
-        memories.append({
-            "topic": topic,
-            "question": item["q"],
-            "answer": item["a"],
-            "source": sources[0] if sources else "web"
-        })
-
-    return jsonify({"memories": memories, "count": len(memories)})
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    return render_template_string('''
+    <h1>Pikachu AI Admin Panel ⚡</h1>
+    <h3>1. নতুন ডেটা শেখাও</h3>
+    <form method="post">
+        Password: <input name="pass" type="password"><br><br>
+        Question: <input name="q" style="width:300px"><br>
+        Answer: <input name="a" style="width:300px"><br>
+        <button>Save to DB</button>
+    </form>
+    <hr>
+    <h3>2. Last 10 Chats</h3>
+    <table border="1">
+        <tr><th>User</th><th>AI</th></tr>
+        {% for chat in chats %}
+        <tr><td>{{chat[1]}}</td><td>{{chat[2]}}</td></tr>
+        {% endfor %}
+    </table>
+    ''', chats=chats)
