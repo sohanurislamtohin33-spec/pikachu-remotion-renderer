@@ -1,5 +1,5 @@
 // ====== তোমার ফোনের IP এখানে বসাও ======
-const API_URL = "https://should-harbour-microwave-centered.trycloudflare.com/api/chat";
+const API_URL = "https://rural-printable-influenced-reviewer.trycloudflare.com/api/chat";
 // =========================================
 
 const chatBox = document.getElementById('chat-box');
