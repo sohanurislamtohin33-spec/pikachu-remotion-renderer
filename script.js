@@ -1,5 +1,5 @@
 // ====== তোমার ফোনের IP এখানে বসাও ======
-const API_URL = "http://10.166.214.164:5000/api/chat"; 
+const API_URL = "https://packages-easier-device-howto.trycloudflare.com/api/chat"; 
 // =========================================
 
 const chatBox = document.getElementById('chat-box');
