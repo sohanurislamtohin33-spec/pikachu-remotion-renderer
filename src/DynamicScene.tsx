@@ -8,17 +8,14 @@ import {
   Sequence,
 } from 'remotion';
 
-// ৫ সেকেন্ডের ভিডিও (১৫০ ফ্রেম @ 30fps)
-export const DURATION_IN_FRAMES = 150;
-
 export const DynamicScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // Background gradient shift animation
-  const bgHue = interpolate(frame, [0, 150], [220, 320]);
+  // Background gradient shift
+  const bgHue = interpolate(frame, [0, 150], [220, 280]);
 
-  // Title entrance using spring
+  // Title spring animation
   const titleSpring = spring({
     frame,
     fps,
@@ -31,12 +28,23 @@ export const DynamicScene: React.FC = () => {
   const titleScale = interpolate(titleSpring, [0, 1], [0.5, 1]);
   const titleOpacity = interpolate(titleSpring, [0, 1], [0, 1]);
 
-  // Floating circles animation
-  const circleY1 = Math.sin(frame / 15) * 20;
-  const circleY2 = Math.cos(frame / 12) * 25;
+  // Circle expansion animation
+  const circleProgress = spring({
+    frame: frame - 30,
+    fps,
+    config: {
+      damping: 15,
+    },
+  });
 
-  // Exit fade out for the whole scene (last 30 frames of 150 frames = 5 seconds)
-  const fadeOut = interpolate(frame, [120, 150], [1, 0], {
+  const circleScale = interpolate(circleProgress, [0, 1], [0, 1]);
+
+  // Floating particles
+  const particleY1 = Math.sin(frame / 10) * 15;
+  const particleY2 = Math.cos(frame / 12) * 20;
+
+  // Exit fade out for the last 30 frames (Total 150 frames = 5 seconds)
+  const exitOpacity = interpolate(frame, [120, 150], [1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -46,116 +54,139 @@ export const DynamicScene: React.FC = () => {
       style={{
         backgroundColor: `hsl(${bgHue}, 70%, 15%)`,
         fontFamily: 'Helvetica, Arial, sans-serif',
-        display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
         flexDirection: 'column',
-        opacity: fadeOut,
+        opacity: exitOpacity,
       }}
     >
-      {/* Background Decorative Shapes */}
+      {/* Background Decorative Elements */}
       <div
         style={{
           position: 'absolute',
-          top: '20%',
-          left: '15%',
-          width: 120,
-          height: 120,
+          width: '600px',
+          height: '600px',
           borderRadius: '50%',
-          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-          transform: `translateY(${circleY1}px)`,
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '25%',
-          right: '15%',
-          width: 180,
-          height: 180,
-          borderRadius: '30%',
-          backgroundColor: 'rgba(255, 100, 150, 0.15)',
-          transform: `translateY(${circleY2}px) rotate(${frame}deg)`,
+          background: 'radial-gradient(circle, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 70%)',
+          transform: `scale(${circleScale * 1.5})`,
         }}
       />
 
-      {/* Main Title Sequence */}
+      {/* Floating Shape 1 */}
       <div
         style={{
-          transform: `scale(${titleScale})`,
-          opacity: titleOpacity,
-          textAlign: 'center',
-          zIndex: 10,
+          position: 'absolute',
+          top: '150px',
+          left: '200px',
+          width: '60px',
+          height: '60px',
+          backgroundColor: '#ff007f',
+          borderRadius: '12px',
+          transform: `translateY(${particleY1}px) rotate(${frame * 2}deg)`,
+          boxShadow: '0 0 20px rgba(255, 0, 127, 0.6)',
+        }}
+      />
+
+      {/* Floating Shape 2 */}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: '150px',
+          right: '250px',
+          width: '80px',
+          height: '80px',
+          backgroundColor: '#00f0ff',
+          borderRadius: '50%',
+          transform: `translateY(${particleY2}px)`,
+          boxShadow: '0 0 20px rgba(0, 240, 255, 0.6)',
+        }}
+      />
+
+      {/* Center Pulsing Circle */}
+      <div
+        style={{
+          width: '180px',
+          height: '180px',
+          borderRadius: '50%',
+          backgroundColor: '#ffffff',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          transform: `scale(${circleScale})`,
+          boxShadow: '0 0 40px rgba(255, 255, 255, 0.5)',
+          marginBottom: '30px',
         }}
       >
-        <h1
+        <div
           style={{
+            width: '140px',
+            height: '140px',
+            borderRadius: '50%',
+            backgroundColor: `hsl(${bgHue}, 70%, 15%)`,
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
             color: '#ffffff',
-            fontSize: '64px',
-            fontWeight: 800,
-            margin: '0 0 10px 0',
-            textShadow: '0 10px 30px rgba(0,0,0,0.5)',
+            fontSize: '32px',
+            fontWeight: 'bold',
           }}
         >
-          Remotion 2D Animation
-        </h1>
-        <p
-          style={{
-            color: '#ff9a9e',
-            fontSize: '28px',
-            fontWeight: 400,
-            margin: 0,
-            letterSpacing: '2px',
-          }}
-        >
-          Dynamic React Video Generation
-        </p>
+          2D
+        </div>
       </div>
 
-      {/* Subtitle / Counter appearing later */}
+      {/* Main Title */}
+      <h1
+        style={{
+          color: '#ffffff',
+          fontSize: '56px',
+          fontWeight: 800,
+          margin: 0,
+          textAlign: 'center',
+          opacity: titleOpacity,
+          transform: `scale(${titleScale})`,
+          textShadow: '0 4px 15px rgba(0,0,0,0.4)',
+        }}
+      >
+        Remotion অ্যানিমেশন
+      </h1>
+
+      {/* Subtitle with delayed fade-in */}
       <Sequence from={45}>
-        <SubtitleComponent />
+        <Subtitle />
       </Sequence>
     </AbsoluteFill>
   );
 };
 
-const SubtitleComponent: React.FC = () => {
+const Subtitle: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const slideUp = spring({
+  const subSpring = spring({
     frame,
     fps,
-    config: { damping: 15 },
+    config: {
+      damping: 10,
+    },
   });
 
-  const translateY = interpolate(slideUp, [0, 1], [50, 0]);
-  const opacity = interpolate(slideUp, [0, 1], [0, 1]);
+  const subY = interpolate(subSpring, [0, 1], [30, 0]);
+  const subOpacity = interpolate(subSpring, [0, 1], [0, 1]);
 
   return (
-    <div
+    <p
       style={{
-        position: 'absolute',
-        bottom: '80px',
-        transform: `translateY(${translateY}px)`,
-        opacity,
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-        padding: '12px 30px',
-        borderRadius: '30px',
-        backdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255, 255, 255, 0.2)',
+        color: '#00f0ff',
+        fontSize: '24px',
+        fontWeight: 500,
+        marginTop: '15px',
+        letterSpacing: '2px',
+        opacity: subOpacity,
+        transform: `translateY(${subY}px)`,
       }}
     >
-      <span
-        style={{
-          color: '#00f2fe',
-          fontSize: '20px',
-          fontWeight: 600,
-        }}
-      >
-        ✨ 5 Second Smooth Motion Effect
-      </span>
-    </div>
+      ৫ সেকেন্ডের আকর্ষণীয় ভিডিও
+    </p>
   );
 };
