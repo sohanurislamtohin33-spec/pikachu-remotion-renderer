@@ -8,6 +8,9 @@ import {
   Sequence,
 } from 'remotion';
 
+// ৫ সেকেন্ডের ভিডিও (১৫০ ফ্রেম @ 30fps)
+export const DURATION_IN_FRAMES = 150;
+
 export const DynamicScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -66,7 +69,7 @@ export const DynamicScene: React.FC = () => {
       <div
         style={{
           position: 'absolute',
-          bottom: '25%
+          bottom: '25%',
           right: '15%',
           width: 180,
           height: 180,
