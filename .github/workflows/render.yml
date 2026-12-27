@@ -7,6 +7,14 @@ on:
         description: 'Unique Job ID from Android App'
         required: true
         default: 'video_1'
+      duration_seconds:
+        description: 'Video duration in seconds (1 to 3600)'
+        required: false
+        default: '1'
+      aspect_ratio:
+        description: '16:9, 9:16, or 1:1'
+        required: false
+        default: '16:9'
 
 permissions:
   contents: write
@@ -23,11 +31,30 @@ jobs:
         with:
           node-version: 20
 
+      - name: Cache node_modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Render MP4 Video
-        run: npx remotion render src/index.ts MainVideo out/${{ github.event.inputs.job_id }}.mp4
+        run: |
+          SEC="${{ github.event.inputs.duration_seconds || '1' }}"
+          FPS=30
+          FRAMES=$((SEC * FPS))
+          if [ "$FRAMES" -lt 30 ]; then FRAMES=30; fi
+          if [ "$FRAMES" -gt 108000 ]; then FRAMES=108000; fi
+          mkdir -p out
+          npx remotion render src/index.ts MainVideo "out/${{ github.event.inputs.job_id }}.mp4" \
+            --props="{\"durationInSeconds\":${SEC},\"durationInFrames\":${FRAMES},\"fps\":${FPS},\"aspectRatio\":\"${{ github.event.inputs.aspect_ratio || '16:9' }}\"}" \
+            --concurrency=2 \
+            --codec=h264 \
+            --crf=26
 
       - name: Upload MP4 to GitHub Release
         uses: softprops/action-gh-release@v2
