@@ -46,11 +46,17 @@ const calculateMainVideoMetadata: CalculateMetadataFunction<MainVideoProps> = ({
   const maxFrames = MAX_SECONDS * fps;
 
   const rawFrames =
-    typeof props.durationInFrames === 'number' && Number.isFinite(props.durationInFrames) && props.durationInFrames > 0
+    typeof props.durationInFrames === 'number' &&
+    Number.isFinite(props.durationInFrames) &&
+    props.durationInFrames > 0
       ? Math.round(props.durationInFrames)
-      : typeof props.durationInSeconds === 'number' && Number.isFinite(props.durationInSeconds) && props.durationInSeconds > 0
+      : typeof props.durationInSeconds === 'number' &&
+          Number.isFinite(props.durationInSeconds) &&
+          props.durationInSeconds > 0
         ? Math.round(props.durationInSeconds * fps)
-        : typeof SCENE_DEFAULT_FRAMES === 'number' && Number.isFinite(SCENE_DEFAULT_FRAMES) && SCENE_DEFAULT_FRAMES > 0
+        : typeof SCENE_DEFAULT_FRAMES === 'number' &&
+            Number.isFinite(SCENE_DEFAULT_FRAMES) &&
+            SCENE_DEFAULT_FRAMES > 0
           ? Math.round(SCENE_DEFAULT_FRAMES)
           : 10 * fps;
 
