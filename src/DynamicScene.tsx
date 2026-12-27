@@ -7,11 +7,13 @@ import {
   spring,
 } from 'remotion';
 
+// ১ সেকেন্ডের ভিডিও (৩০ ফ্রেম @ 30fps)
+export const DURATION_IN_FRAMES = 30;
+
 export const DynamicScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // ১ সেকেন্ডের ভিডিও (৩০ ফ্রেম)
   // স্কেল এবং অপাসিটি অ্যানিমেশন
   const scale = spring({
     frame,
