@@ -1,52 +1,102 @@
-export const DURATION_IN_FRAMES = 300;
+import React from 'react';
+import {
+  AbsoluteFill,
+  Sequence,
+  interpolate,
+  spring,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
+
+export const DURATION_IN_FRAMES = 300; // 10s @ 30fps (render.yml ইনপুট অনুযায়ী override হতে পারে)
 
 export const DynamicScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  
-  const scale = interpolate(frame, [0, 30, 60], [0.5, 1.2, 1], {
-   ExtrapolateLeft: 'clamp',     ExtrapolateRight: 'clamp',
+  const { fps, durationInFrames } = useVideoConfig();
+
+  const titleSpring = spring({
+    frame,
+    fps,
+    config: { damping: 14, stiffness: 120 },
   });
-  
-  const rotation = interpolate(frame, [90, 120], [0, 360], {
-    ExtrapolateLeft: 'clamp',     ExtrapolateRight: 'clamp',
-  });
-  
-  const yPosition = interpolate(frame, [30, 90], [800, 200], {
-    ExtrapolateLeft: 'clamp',     ExtrapolateRight: 'clamp',
-  });
-  
-  const borderRadius = interpolate(frame, [150, 180], [0, 50], {
-    ExtrapolateLeft: 'clamp',     ExtrapolateRight: 'clamp',
-  });
-  
-  const colorShift = interpolate(frame, [0, 100, 200], 
-    ['#ff6b6b', '#4ecdc4', '#ffe66d'], 
-    {
-      ExtrapolateLeft: 'clamp',       ExtrapolateRight: 'clamp',
-    }
+
+  const fadeOut = interpolate(
+    frame,
+    [Math.max(0, durationInFrames - 30), durationInFrames],
+    [1, 0],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
-  
+
+  const progress = interpolate(frame, [0, Math.max(1, durationInFrames)], [0, 100], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
   return (
-    <AbsoluteFill style={{ backgroundColor: '#1a1a2e' }}>
-      <Sequence from={0} duration={300}>
-        <AbsoluteFill
+    <AbsoluteFill
+      style={{
+        backgroundColor: '#121212',
+        justifyContent: 'center',
+        alignItems: 'center',
+        opacity: fadeOut,
+        fontFamily: 'sans-serif',
+      }}
+    >
+      <Sequence from={0}>
+        <div
           style={{
-            justifyContent: 'center',             alignItems: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 20,
+            transform: `scale(${0.85 + titleSpring * 0.15})`,
           }}
         >
-          <AbsoluteFill
+          <div
             style={{
-              width: 300 * scale,
-              height: 300 * scale,
-              backgroundColor: colorShift,
-              borderRadius: borderRadius,
-              transform: [{ rotate: `${rotation}deg` }],
-              y: yPosition,
-              boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
+              padding: '10px 24px',
+              borderRadius: 999,
+              backgroundColor: '#EAB308',
+              color: '#121212',
+              fontWeight: 700,
+              fontSize: 28,
+              letterSpacing: 1,
             }}
-          />
-        </AbsoluteFill>
+          >
+            PIKACHU AI • 2D SCENE
+          </div>
+
+          <div
+            style={{
+              color: '#F5F5F5',
+              fontSize: 54,
+              fontWeight: 800,
+              textAlign: 'center',
+              maxWidth: 1100,
+            }}
+          >
+            Remotion Dynamic Renderer Ready
+          </div>
+
+          <div
+            style={{
+              width: 720,
+              height: 14,
+              borderRadius: 999,
+              backgroundColor: '#252525',
+              overflow: 'hidden',
+              marginTop: 12,
+            }}
+          >
+            <div
+              style={{
+                width: `${progress}%`,
+                height: '100%',
+                backgroundColor: '#EAB308',
+              }}
+            />
+          </div>
+        </div>
       </Sequence>
     </AbsoluteFill>
   );
