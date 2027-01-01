@@ -8,13 +8,13 @@ on:
         required: true
         default: 'video_1'
       duration_seconds:
-        description: 'Video duration in seconds (1 to 3600)'
+        description: 'Video duration in seconds (1 to 180)'
         required: false
-        default: '1'
+        default: '15'
       aspect_ratio:
         description: '16:9, 9:16, or 1:1'
         required: false
-        default: '16:9'
+        default: '9:16'
 
 permissions:
   contents: write
@@ -22,6 +22,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,27 +41,67 @@ jobs:
             ${{ runner.os }}-node-
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      - name: Validate inputs & compute frames
+        id: calc
+        run: |
+          RAW_JOB="${{ inputs.job_id }}"
+          SAFE_JOB=$(echo "$RAW_JOB" | tr -cd 'A-Za-z0-9_-')
+          if [ -z "$SAFE_JOB" ]; then SAFE_JOB="job_$(date +%s)"; fi
+
+          RAW_SEC="${{ inputs.duration_seconds }}"
+          SEC=$(echo "$RAW_SEC" | awk '{
+            if ($0 ~ /^[0-9]+(\.[0-9]+)?$/) {
+              v = int($0 + 0.5);
+              if (v < 1) v = 1;
+              if (v > 180) v = 180;
+              print v;
+            } else {
+              print 15;
+            }
+          }')
+
+          RATIO="${{ inputs.aspect_ratio }}"
+          case "$RATIO" in
+            "9:16"|"16:9"|"1:1") ;;
+            *) RATIO="9:16" ;;
+          esac
+
+          FPS=30
+          FRAMES=$((SEC * FPS))
+          END_FRAME=$((FRAMES - 1))
+
+          echo "job_id=$SAFE_JOB" >> "$GITHUB_OUTPUT"
+          echo "sec=$SEC" >> "$GITHUB_OUTPUT"
+          echo "fps=$FPS" >> "$GITHUB_OUTPUT"
+          echo "frames=$FRAMES" >> "$GITHUB_OUTPUT"
+          echo "end_frame=$END_FRAME" >> "$GITHUB_OUTPUT"
+          echo "ratio=$RATIO" >> "$GITHUB_OUTPUT"
 
       - name: Render MP4 Video
         run: |
-          SEC="${{ github.event.inputs.duration_seconds || '1' }}"
-          FPS=30
-          FRAMES=$((SEC * FPS))
-          if [ "$FRAMES" -lt 30 ]; then FRAMES=30; fi
-          if [ "$FRAMES" -gt 108000 ]; then FRAMES=108000; fi
           mkdir -p out
-          npx remotion render src/index.ts MainVideo "out/${{ github.event.inputs.job_id }}.mp4" \
-            --props="{\"durationInSeconds\":${SEC},\"durationInFrames\":${FRAMES},\"fps\":${FPS},\"aspectRatio\":\"${{ github.event.inputs.aspect_ratio || '16:9' }}\"}" \
+          OUT_FILE="out/${{ steps.calc.outputs.job_id }}.mp4"
+          PROPS_JSON=$(printf '{"durationInSeconds":%s,"durationInFrames":%s,"fps":%s,"aspectRatio":"%s"}' \
+            "${{ steps.calc.outputs.sec }}" \
+            "${{ steps.calc.outputs.frames }}" \
+            "${{ steps.calc.outputs.fps }}" \
+            "${{ steps.calc.outputs.ratio }}")
+
+          npx remotion render src/index.ts MainVideo "$OUT_FILE" \
+            --frames="0-${{ steps.calc.outputs.end_frame }}" \
+            --props="$PROPS_JSON" \
             --concurrency=2 \
             --codec=h264 \
-            --crf=26
+            --crf=24
 
       - name: Upload MP4 to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: render-${{ github.event.inputs.job_id }}
-          name: Render ${{ github.event.inputs.job_id }}
-          files: out/${{ github.event.inputs.job_id }}.mp4
+          tag_name: render-${{ steps.calc.outputs.job_id }}
+          name: Render ${{ steps.calc.outputs.job_id }}
+          files: out/${{ steps.calc.outputs.job_id }}.mp4
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
