@@ -1,19 +1,80 @@
-import { interpolate, spring } from 'remotion';
-### ২০ সেকেন্ডের ২D অ্যানিমেশনের জন্য ৫টি কনসেপ্ট (৬০ fps = ১২০০ ফ্রেম)
+import React from 'react';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig, interpolate, spring, Sequence } from 'remotion';
 
-| # | শিরোনাম | কনসেপ্ট (ভিজ্যুয়াল ফ্লো) | কেন কাজ করবে |
-|---|---|---|---|
-| **১** | **“One Line Journey”** | একক স্ট্রোক লাইন স্ক্রিনের বামপাশ থেকে ডানপাশে চলে। পথে পাহাড়, নদী, শহর, ঝাড়ঝাঁক δημιουργি করে, শেষে একটি হৃদয় আকারে বাঁকি দিয়ে ফেড আউট। | মিনিমাল, লুপ-ফ্রেন্ডলি, শুধু `pathLength` অ্যানিমেট করলেই হয়। |
-| **২** | **“Coffee Ritual”** | کلোজ-আপ: কাপে কফি পড়ে → বাষ্প উঠে → কাপ হাত ধরে → চোখ বন্ধ করে আনন্দ নিতে → কাপ খালি → मुस্কান। প্রতিটি 액শন ৩-৪ সেকেন্ড। | রিলেটেবল, কালার প্যালেটウォর্ম (অ্যারেঞ্জ/ব্রাউন), লুপ করতে পারা যায়। |
-| **৩** | **“Pixel Plant”** | কালো স্ক্রিনে একটি সাদা পিক্সেল বীজ পড়ে → স্প্রাইট-বেইসড বৃদ্ধি: রুট → স্তবক → পাতা → ফুল → ফল → বীজ আবার পড়ে। ১২০০ ফ্রেমে পুরো লাইফসাইকেল। | র�ো-পিক্সেল আর্ট স্টাইল, `spring` দিয়ে অর্গানিক মুভমেন্ট, লুপ পারফেক্ট। |
-| **৪** | **“Geometry Dance”** | তিনটি ভিন্ন আকার (বৃত্ত, ত্রিভুজ, বর্গ) পৃথক লেয়ারে। বীটের সাথে সিন્ક করে `scale`, `rotate`, `y` পজিশন পরিবর্তন। রঙ পরিবর্তন: HSL হিউ শিফট। | কোড-ফার্স্ট, কేవল `interpolate` + `spring` দিয়ে প্রোসিডিউরাল, কোনো এসেট লাগে না। |
-| **৫** | **“Night Shift”** | ডেস্ক ল্যাম্প জ্বালানো → কীবোর্ডে টাইপিং (পার্টিকেল টেক্সট) → কফি সিপ → স্ক্রিনে কোড রান → ল্যাম্প বন্ধ → চাঁদ উঠে। সিলুয়েট স্টাইল, ডার্ক মোড ভাইব। | ডেভেলপার ऑডিয়েন্সে হিট, লেয়ার্ড パラল্যাক্স দিয়ে ডেপথ দিতে সহজ। |
+export const DURATION_IN_FRAMES = 300;
 
----
-
-### পরামর্শ
-1. **স্ক্রিপ্ট ফরম্যাট**: প্রতিটি সিন ২-৩ সেকেন্ড (১২০-১৮০ ফ্রেম) → টোটাল ৬-৭ সিন।  
-2. **অ্যাসেট স্ট্র্যাটেজি**: SVG / procédural shapes → Remotion-এ লাইটওয়েট।  
-3. **অডিও**: ২০ সেকেন্ডের রয়ালটি-ফ্রি লুপ (freesound / YouTube Audio Library) প্রি-লোড করুন।  
-
-**এখন কোন কনসেপ্টটি ডেভেলপ করতে চান?** জানালে `DynamicScene.tsx` রেডি করে দিচ্ছি।
+export const DynamicScene: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  
+  const scale = interpolate(frame, [0, 30], [0.5, 1], { extrapolate: 'clamp' });   const rotation = interpolate(frame, [0, 60], [-180, 0], { extrapolate: 'clamp' });   const opacity = interpolate(frame, [0, 15, 30], [0, 1, 1], { extrapolate: 'clamp' });
+  
+  const springConfig = {
+    damping: 20,
+    mass: 1,
+    stiffness: 100,
+  };
+  
+  const circleTranslateX = spring({
+    frame,
+    fps,
+    config: springConfig,
+  });
+  
+  const circleTranslateY = spring({
+    frame: frame - 10,
+    fps,
+    config: springConfig,
+  });
+  
+  const blur = interpolate(frame, [100, 150], [10, 0], { extrapolate: 'clamp' });
+  
+  return (
+    <AbsoluteFill style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)' }}>
+      <Sequence from={0} durationInFrames={300}>
+        <AbsoluteFill style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          <div style={{
+            width: 200,
+            height: 200,
+            borderRadius: '50%',
+            background: `radial-gradient(circle at 30% 30%, #ff6b6b, #ee5a5a)`,
+            transform: `scale(${scale}) rotate(${rotation}deg)`,
+            opacity: opacity,
+            animationDelay: '0ms',
+          }}>
+            <div style={{
+              position: 'absolute',               width: '60%',               height: '60%',               borderRadius: '50%',               background: 'rgba(255, 255, 255, 0.1)',
+            }} />
+            <div style={{
+              position: 'absolute',               width: '40%',               height: '40%',               borderRadius: '50%',               background: 'rgba(255, 255, 255, 0.2)',
+            }} />
+          </div>
+        </AbsoluteFill>
+        
+        <div style={{
+          position: 'absolute',           left: '50%',           top: '50%',
+          transform: `translate(${circleTranslateX * 100 - 50}%, ${circleTranslateY * 100 - 50}%)`,
+        }}>
+          <div style={{
+            width: 80,
+            height: 80,
+            borderRadius: '50%',             background: 'linear-gradient(45deg, #00d2ff, #3c986f)',
+            filter: `blur(${blur}px)`,
+            opacity: 0.8,
+          }} />
+        </div>
+        
+        <AbsoluteFill style={{
+          display: 'flex',           justifyContent: 'center',           alignItems: 'center',           pointerEvents: 'none',
+        }}>
+          <div style={{
+            fontSize: 80,
+            fontWeight: 'bold',             color: 'rgba(255, 255, 255, 0.9)',             textShadow: '0 0 20px rgba(255, 107, 107, 0.7)',             opacity: interpolate(frame, [200, 250, 280], [0, 1, 0], { extrapolate: 'clamp' }),
+          }}>
+            VOOM
+          </div>
+        </AbsoluteFill>
+      </Sequence>
+    </AbsoluteFill>
+  );
+};
