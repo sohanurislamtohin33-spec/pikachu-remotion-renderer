@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 import {
   AbsoluteFill,
   useCurrentFrame,
@@ -6,366 +6,306 @@ import {
   interpolate,
   spring,
   Sequence,
-} from 'remotion';
+} from "remotion";
 
-export const DURATION_IN_FRAMES = 450;
+export const DURATION_IN_FRAMES = 300;
+export const FPS = 30;
+export const WIDTH = 1080;
+export const HEIGHT = 1920;
 
-// --- REUSABLE COMPONENTS ---
+const Teacher = ({ scale = 1, glassesY = 0, eyeScale = 1, rotation = 0 }: {
+  scale?: number;
+  glassesY?: number;
+  eyeScale?: number;
+  rotation?: number;
+}) => (
+  <g transform={`translate(540, 600) scale(${scale}) rotate(${rotation})`}>
+    {/* Body */}
+    <rect x="-120" y="80" width="240" height="200" rx="30" fill="#2d3a4a" />
+    <rect x="-100" y="100" width="200" height="80" rx="20" fill="#3a506b" />
+    {/* Tie */}
+    <path d="M0 180 L-15 240 L15 240 Z" fill="#e84545" />
+    {/* Arms */}
+    <rect x="-160" y="120" width="40" height="140" rx="20" fill="#2d3a4a" />
+    <rect x="120" y="120" width="40" height="140" rx="20" fill="#2d3a4a" />
+    {/* Hands */}
+    <circle cx="-140" cy="260" r="25" fill="#d4a574" />
+    <circle cx="140" cy="260" r="25" fill="#d4a574" />
+    {/* Head */}
+    <circle cx="0" cy="0" r="110" fill="#d4a574" />
+    {/* Hair */}
+    <path d="M-110,-50 Q0,-130 110,-50 Q80,-20 0,-10 Q-80,-20 -110,-50" fill="#1a1a2e" />
+    {/* Ears */}
+    <circle cx="-110" cy="-10" r="18" fill="#d4a574" />
+    <circle cx="110" cy="-10" r="18" fill="#d4a574" />
+    {/* Glasses */}
+    <g transform={`translate(0, ${glassesY})`}>
+      <circle cx="-40" cy="-20" r="35" fill="none" stroke="#1a1a2e" strokeWidth="4" />
+      <circle cx="40" cy="-20" r="35" fill="none" stroke="#1a1a2e" strokeWidth="4" />
+      <line x1="-5" y1="-20" x2="5" y2="-20" stroke="#1a1a2e" strokeWidth="4" />
+    </g>
+    {/* Eyes */}
+    <g transform="scale(1, ${eyeScale})">
+      <circle cx="-40" cy="-20" r="12" fill="#fff" />
+      <circle cx="40" cy="-20" r="12" fill="#fff" />
+      <circle cx="-40" cy="-20" r="6" fill="#1a1a2e" />
+      <circle cx="40" cy="-20" r="6" fill="#1a1a2e" />
+      <circle cx="-37" cy="-23" r="2" fill="#fff" />
+      <circle cx="43" cy="-23" r="2" fill="#fff" />
+    </g>
+    {/* Eyebrows */}
+    <line x1="-60" y1="-55" x2="-20" y2="-55" stroke="#1a1a2e" strokeWidth="4" strokeLinecap="round" />
+    <line x1="20" y1="-55" x2="60" y2="-55" stroke="#1a1a2e" strokeWidth="4" strokeLinecap="round" />
+    {/* Mouth */}
+    <path d="M-25,30 Q0,45 25,30" fill="none" stroke="#1a1a2e" strokeWidth="4" strokeLinecap="round" />
+    {/* Moustache */}
+    <path d="M-50,45 Q0,55 50,45" fill="none" stroke="#1a1a2e" strokeWidth="5" strokeLinecap="round" />
+  </g>
+);
 
-// Background component with blackboard and classroom feel
-const ClassroomBackground: React.FC<{ sceneTitle: string }> = ({ sceneTitle }) => {
-  return (
-    <AbsoluteFill style={{ backgroundColor: '#FFF8DC' }}>
-      {/* Floor */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          width: '100%',           height: '400px',           backgroundColor: '#CD853F',           borderTop: '10px solid #8B4513',
-        }}
-      />
-      {/* Blackboard */}
-      <div
-        style={{
-          position: 'absolute',           top: '80px',           left: '90px',           width: '900px',           height: '500px',           backgroundColor: '#2F4F4F',           border: '15px solid #8B4513',           borderRadius: '10px',           display: 'flex',           justifyContent: 'center',           alignItems: 'center',           boxShadow: '0 10px 20px rgba(0,0,0,0.3)',
-        }}
-      >
-        <span
-          style={{
-            color: '#FFFFFF',             fontFamily: 'sans-serif',             fontSize: '36px',
-            opacity: 0.8,
-            fontWeight: 'bold',
-          }}
-        >
-          {sceneTitle}
-        </span>
-      </div>
-    </AbsoluteFill>
-  );
-};
+const Student = ({ scale = 1, handRaise = 0, confident = false }: {
+  scale?: number;
+  handRaise?: number;
+  confident?: boolean;
+}) => (
+  <g transform={`translate(540, 1100) scale(${scale})`}>
+    {/* Body */}
+    <rect x="-90" y="60" width="180" height="180" rx="25" fill="#3a506b" />
+    <rect x="-70" y="80" width="140" height="70" rx="15" fill="#5a7a9a" />
+    {/* Collar */}
+    <path d="M-70,80 L0,50 L70,80" fill="none" stroke="#fff" strokeWidth="3" />
+    {/* Arms */}
+    <rect x="-130" y="90" width="35" height="120" rx="15" fill="#3a506b" />
+    <rect x="95" y="90" width="35" height="120" rx="15" fill="#3a506b" />
+    {/* Hands */}
+    <circle cx="-112" cy="210" r="20" fill="#d4a574" />
+    <circle cx="112" cy="210" r="20" fill="#d4a574" />
+    {/* Raised hand */}
+    <g transform={`translate(-112, ${210 - handRaise})`}>
+      <rect x="-15" y="-100" width="30" height="100" rx="10" fill="#3a506b" />
+      <circle cx="0" cy="-100" r="20" fill="#d4a574" />
+    </g>
+    {/* Head */}
+    <circle cx="0" cy="-30" r="90" fill="#d4a574" />
+    {/* Hair */}
+    <path d="M-90,-80 Q-40,-140 0,-120 Q40,-140 90,-80 Q60,-50 0,-60 Q-60,-50 -90,-80" fill="#2d1b1b" />
+    {/* Ears */}
+    <circle cx="-90" cy="-40" r="15" fill="#d4a574" />
+    <circle cx="90" cy="-40" r="15" fill="#d4a574" />
+    {/* Eyes */}
+    <circle cx="-30" cy="-45" r="14" fill="#fff" />
+    <circle cx="30" cy="-45" r="14" fill="#fff" />
+    <circle cx="-30" cy="-45" r="7" fill="#1a1a2e" />
+    <circle cx="30" cy="-45" r="7" fill="#1a1a2e" />
+    <circle cx="-27" cy="-48" r="3" fill="#fff" />
+    <circle cx="33" cy="-48" r="3" fill="#fff" />
+    {/* Eyebrows */}
+    <line x1="-50" y1="-70" x2="-10" y2={confident ? "-75" : "-70"} stroke="#2d1b1b" strokeWidth="3" strokeLinecap="round" />
+    <line x1="10" y1={confident ? "-75" : "-70"} x2="50" y2="-70" stroke="#2d1b1b" strokeWidth="3" strokeLinecap="round" />
+    {/* Mouth */}
+    {confident ? (
+      <path d="M-30,5 Q0,-5 30,5" fill="none" stroke="#1a1a2e" strokeWidth="4" strokeLinecap="round" />
+    ) : (
+      <path d="M-20,15 Q0,25 20,15" fill="none" stroke="#1a1a2e" strokeWidth="3" strokeLinecap="round" />
+    )}
+    {/* Cheeks */}
+    <circle cx="-50" cy="-20" r="12" fill="#ffb3b3" opacity="0.3" />
+    <circle cx="50" cy="-20" r="12" fill="#ffb3b3" opacity="0.3" />
+  </g>
+);
 
-// Character: Teacher (Mr. Rahim)
-const Teacher: React.FC<{
-  frame: number;
-  fps: number;
-  isTalking: boolean;
-  expression: 'angry' | 'shocked' | 'thinking';
-}> = ({ frame, fps, isTalking, expression }) => {
-  const blink = Math.sin(frame / 10) > 0.95 ? 0.1 : 1;
-  const headBob = Math.sin(frame / 15) * 5;
-  const handWave = Math.sin(frame / 10) * 15;
+const Board = ({ x = 850, y = 200, scale = 1 }: { x?: number; y?: number; scale?: number }) => (
+  <g transform={`translate(${x}, ${y}) scale(${scale})`}>
+    <rect x="0" y="0" width="400" height="300" rx="10" fill="#1a2a1a" stroke="#2d4a2d" strokeWidth="4" />
+    <rect x="10" y="10" width="380" height="280" rx="5" fill="#152515" />
+    {/* Writing lines */}
+    <g stroke="#4a8a4a" strokeWidth="2" opacity="0.6">
+      <line x1="30" y1="50" x2="350" y2="50" />
+      <line x1="30" y1="90" x2="280" y2="90" />
+      <line x1="30" y1="130" x2="320" y2="130" />
+      <line x1="30" y1="170" x2="200" y2="170" />
+      <line x1="30" y1="210" x2="300" y2="210" />
+    </g>
+  </g>
+);
 
-  return (
-    <div
-      style={{
-        position: 'absolute',         left: '150px',         bottom: '300px',         width: '300px',         height: '700px',
-        transform: `translateY(${headBob}px)`,
-      }}
+const SpeechBubble = ({ x, y, text, tail = "down", width = 400, height = 140 }: {
+  x: number;
+  y: number;
+  text: string;
+  tail?: "down" | "up" | "left" | "right";
+  width?: number;
+  height?: number;
+}) => (
+  <g transform={`translate(${x}, ${y})`}>
+    <path
+      d={tail === "down"
+        ? `M${-width/2},0 H${width/2} V${-height} H${-width/2} Z M0,0 L15,-20 L-15,-20 Z`
+        : tail === "up"
+        ? `M${-width/2},0 H${width/2} V${height} H${-width/2} Z M0,0 L15,20 L-15,20 Z`
+        : tail === "left"
+        ? `M0,${-height/2} V${height/2} H${width} V${-height/2} Z M0,0 L20,15 L20,-15 Z`
+        : `M0,${-height/2} V${height/2} H${-width} V${-height/2} Z M0,0 L-20,15 L-20,-15 Z`}
+      fill="#fff"
+      stroke="#2d3a4a"
+      strokeWidth="3"
+      filter="drop-shadow(0 4px 8px rgba(0,0,0,0.15))"
+    />
+    <text
+      x="0"
+      y={tail === "down" ? -height/2 + 25 : -height/2 + 25}
+      textAnchor="middle"
+      dominantBaseline="middle"
+      fontFamily="'Noto Sans Bengali', 'Hind Siliguri', sans-serif"
+      fontSize="28"
+      fontWeight="600"
+      fill="#1a1a2e"
+      style={{ whiteSpace: "pre" }}
     >
-      {/* Head */}
-      <div
-        style={{
-          position: 'absolute',           top: '0px',           left: '75px',           width: '150px',           height: '180px',           backgroundColor: '#F5DEB3',           borderRadius: '75px',           border: '4px solid #333',
-        }}
-      >
-        {/* Hair */}
-        <div
-          style={{
-            position: 'absolute',             top: '-10px',             left: '10px',             width: '130px',             height: '50px',             backgroundColor: '#555',             borderTopLeftRadius: '75px',             borderTopRightRadius: '75px',
-          }}
-        />
-        {/* Eyes */}
-        <div
-          style={{
-            position: 'absolute',             top: '70px',             left: '30px',             width: '20px',
-            height: `${20 * blink}px`,
-            backgroundColor: '#333',             borderRadius: '50%',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',             top: '70px',             right: '30px',             width: '20px',
-            height: `${20 * blink}px`,
-            backgroundColor: '#333',             borderRadius: '50%',
-          }}
-        />
-        {/* Glasses */}
-        <div
-          style={{
-            position: 'absolute',             top: '60px',             left: '20px',             width: '45px',             height: '40px',             border: '3px solid #333',             borderRadius: '5px',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',             top: '60px',             right: '20px',             width: '45px',             height: '40px',             border: '3px solid #333',             borderRadius: '5px',
-          }}
-        />
-        {/* Eyebrows (Expression based) */}
-        <div
-          style={{
-            position: 'absolute',             top: expression === 'angry' ? '50px' : '55px',             left: '25px',             width: '35px',             height: '8px',             backgroundColor: '#333',             transform: expression === 'angry' ? 'rotate(15deg)' : 'rotate(0deg)',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',             top: expression === 'angry' ? '50px' : '55px',             right: '25px',             width: '35px',             height: '8px',             backgroundColor: '#333',             transform: expression === 'angry' ? 'rotate(-15deg)' : 'rotate(0deg)',
-          }}
-        />
-        {/* Mouth */}
-        <div
-          style={{
-            position: 'absolute',             bottom: '30px',             left: '55px',             width: '40px',             height: isTalking ? '25px' : '10px',             backgroundColor: isTalking ? '#8B0000' : '#333',             borderRadius: isTalking ? '20px' : '5px',
-          }}
-        />
-      </div>
+      {text}
+    </text>
+  </g>
+);
 
-      {/* Body / Shirt */}
-      <div
-        style={{
-          position: 'absolute',           top: '175px',           left: '50px',           width: '200px',           height: '250px',           backgroundColor: '#4682B4',           borderTopLeftRadius: '40px',           borderTopRightRadius: '40px',           border: '4px solid #333',
-        }}
-      >
-        {/* Tie */}
-        <div
-          style={{
-            position: 'absolute',             top: '0px',             left: '85px',             width: '30px',             height: '120px',             backgroundColor: '#B22222',             clipPath: 'polygon(30% 0%, 70% 0%, 100% 100%, 0% 100%)',
-          }}
-        />
-      </div>
-
-      {/* Gesturing Arm */}
-      <div
-        style={{
-          position: 'absolute',           top: '190px',           left: '220px',           width: '40px',           height: '150px',           backgroundColor: '#4682B4',           border: '4px solid #333',           borderRadius: '20px',           transformOrigin: 'top center',
-          transform: `rotate(${handWave}deg)`,
-        }}
+const ShockLines = ({ intensity }: { intensity: number }) => (
+  <g opacity={intensity}>
+    {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, i) => (
+      <line
+        key={i}
+        x1={120 * Math.cos((angle * Math.PI) / 180)}
+        y1={120 * Math.sin((angle * Math.PI) / 180)}
+        x2={180 * Math.cos((angle * Math.PI) / 180)}
+        y2={180 * Math.sin((angle * Math.PI) / 180)}
+        stroke="#ffd700"
+        strokeWidth={4}
+        strokeLinecap="round"
+        opacity={intensity * 0.8}
       />
-    </div>
-  );
-};
+    ))}
+  </g>
+);
 
-// Character: Student (Biltu)
-const Student: React.FC<{
-  frame: number;
-  fps: number;
-  isTalking: boolean;
-  expression: 'confused' | 'smug' | 'happy';
-}> = ({ frame, fps, isTalking, expression }) => {
-  const blink = Math.sin(frame / 12) > 0.95 ? 0.1 : 1;
-  const jump = expression === 'happy' ? Math.abs(Math.sin(frame / 5)) * 20 : 0;
+const Background = () => (
+  <g>
+    <rect width={WIDTH} height={HEIGHT} fill="url(#bgGrad)" />
+    <defs>
+      <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#f8f9fa" />
+        <stop offset="50%" stopColor="#e9ecef" />
+        <stop offset="100%" stopColor="#dee2e6" />
+      </linearGradient>
+    </defs>
+    {/* Floor */}
+    <rect x="0" y={HEIGHT - 100} width={WIDTH} height={100} fill="#adb5bd" opacity="0.3" />
+    {/* Window */}
+    <rect x={800} y={100} width={200} height={300} rx="10" fill="#74c0fc" opacity="0.3" stroke="#4dabf7" strokeWidth="3" />
+    <line x1={900} y1={100} x2={900} y2={400} stroke="#4dabf7" strokeWidth="3" />
+    <line x1={800} y1={250} x2={1000} y2={250} stroke="#4dabf7" strokeWidth="3" />
+  </g>
+);
 
-  return (
-    <div
-      style={{
-        position: 'absolute',         right: '150px',
-        bottom: `${300 - jump}px`,
-        width: '260px',         height: '600px',
-      }}
-    >
-      {/* Head */}
-      <div
-        style={{
-          position: 'absolute',           top: '20px',           left: '55px',           width: '130px',           height: '150px',           backgroundColor: '#FFE4C4',           borderRadius: '65px',           border: '4px solid #333',
-        }}
-      >
-        {/* Spiky Hair */}
-        <div
-          style={{
-            position: 'absolute',             top: '-20px',             left: '10px',             width: '110px',             height: '40px',             backgroundColor: '#8B4513',             clipPath: 'polygon(0% 100%, 20% 0%, 40% 60%, 60% 0%, 80% 60%, 100% 100%)',
-          }}
-        />
-        {/* Eyes */}
-        <div
-          style={{
-            position: 'absolute',             top: '60px',             left: '25px',             width: '16px',
-            height: `${16 * blink}px`,
-            backgroundColor: '#333',             borderRadius: '50%',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',             top: '60px',             right: '25px',             width: '16px',
-            height: `${16 * blink}px`,
-            backgroundColor: '#333',             borderRadius: '50%',
-          }}
-        />
-        {/* Mouth */}
-        <div
-          style={{
-            position: 'absolute',             bottom: '25px',             left: '45px',             width: expression === 'smug' ? '30px' : '35px',             height: isTalking ? '20px' : '10px',             backgroundColor: isTalking ? '#8B0000' : '#333',             borderRadius: expression === 'smug' ? '0px 0px 20px 20px' : '10px',             transform: expression === 'smug' ? 'rotate(-10deg)' : 'rotate(0deg)',
-          }}
-        />
-      </div>
-
-      {/* Body / Uniform */}
-      <div
-        style={{
-          position: 'absolute',           top: '165px',           left: '40px',           width: '160px',           height: '220px',           backgroundColor: '#FFFFFF',           borderTopLeftRadius: '30px',           borderTopRightRadius: '30px',           border: '4px solid #333',
-        }}
-      >
-        {/* V-Neck Sweater / Vest */}
-        <div
-          style={{
-            position: 'absolute',             top: '0px',             left: '30px',             width: '100px',             height: '150px',             backgroundColor: '#FF6347',             clipPath: 'polygon(0% 0%, 100% 0%, 50% 70%)',
-          }}
-        />
-      </div>
-
-      {/* Raised Arm */}
-      <div
-        style={{
-          position: 'absolute',           top: '180px',           left: '-20px',           width: '35px',           height: '130px',           backgroundColor: '#FFE4C4',           border: '4px solid #333',           borderRadius: '20px',           transformOrigin: 'top right',           transform: expression === 'confused' ? 'rotate(-45deg)' : 'rotate(-15deg)',
-        }}
-      />
-    </div>
-  );
-};
-
-// Subtitle Box component for Bengali Dialogue
-const SubtitleBox: React.FC<{ text: string }> = ({ text }) => {
-  return (
-    <div
-      style={{
-        position: 'absolute',         bottom: '80px',         left: '50%',         transform: 'translateX(-50%)',         width: '900px',         padding: '20px',         backgroundColor: 'rgba(0, 0, 0, 0.8)',         borderRadius: '15px',         border: '3px solid #FFF',         textAlign: 'center',
-      }}
-    >
-      <span
-        style={{
-          color: '#FFFF00',           fontFamily: 'sans-serif',           fontSize: '44px',           fontWeight: 'bold',           lineHeight: '1.4',
-        }}
-      >
-        {text}
-      </span>
-    </div>
-  );
-};
-
-// --- SCENE 1 (Frames 0 - 149) ---
-const Scene1: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-
-  // Dialogue split timing approximation
-  const isTeacherTalking = frame >= 0 && frame < 75;
-  const isStudentTalking = frame >= 75 && frame < 150;
-
-  let currentText = '';
-  if (frame < 75) {
-    currentText = 'শিক্ষক: বল, আইজাক নিউটন গাছের নিচে বসা ছিলেন কেন?';
-  } else {
-    currentText = 'ছাত্র: স্যার, ওয়াইফাই সিগন্যাল ভালো পাইতেছিল না হয়তো!';
-  }
-
-  // Camera zoom effect
-  const zoom = interpolate(frame, [0, 149], [1, 1.05]);
-
-  return (
-    <AbsoluteFill style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}>
-      <ClassroomBackground sceneTitle="পদার্থবিজ্ঞান ক্লাস" />
-      <Teacher
-        frame={frame}
-        fps={fps}
-        isTalking={isTeacherTalking}
-        expression="angry"
-      />
-      <Student
-        frame={frame}
-        fps={fps}
-        isTalking={isStudentTalking}
-        expression="confused"
-      />
-      <SubtitleBox text={currentText} />
-    </AbsoluteFill>
-  );
-};
-
-// --- SCENE 2 (Frames 150 - 299) ---
-const Scene2: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-
-  const isTeacherTalking = frame >= 0 && frame < 75;
-  const isStudentTalking = frame >= 75 && frame < 150;
-
-  let currentText = '';
-  if (frame < 75) {
-    currentText = 'শিক্ষক: ওয়াইফাই?! নিউটনের আমলেই ওয়াইফাই পাইল কোথায় তুই?';
-  } else {
-    currentText = 'ছাত্র: আপনিই তো কইলেন স্যার, গাছের উপর থেকে আপেল পড়ছিল তো, ইন্টারনেট অফ থিংস!';
-  }
-
-  const pan = interpolate(frame, [0, 149], [0, -20]);
-
-  return (
-    <AbsoluteFill style={{ transform: `translateX(${pan}px)` }}>
-      <ClassroomBackground sceneTitle="আজব লজিক!" />
-      <Teacher
-        frame={frame}
-        fps={fps}
-        isTalking={isTeacherTalking}
-        expression="shocked"
-      />
-      <Student
-        frame={frame}
-        fps={fps}
-        isTalking={isStudentTalking}
-        expression="smug"
-      />
-      <SubtitleBox text={currentText} />
-    </AbsoluteFill>
-  );
-};
-
-// --- SCENE 3 (Frames 300 - 449) ---
-const Scene3: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-
-  const isTeacherTalking = frame >= 0 && frame < 75;
-  const isStudentTalking = frame >= 75 && frame < 150;
-
-  let currentText = '';
-  if (frame < 75) {
-    currentText = 'শিক্ষক: মাথা একদম নষ্ট করছিস তুই! আজকেই তোর মায়েরে স্কুলে ডাকব!';
-  } else {
-    currentText = 'ছাত্র: ডাকেন স্যার! আম্মুর মোবাইলেও তো এমবি শেষ, ফ্রি ফায়ার খেলতে পারব না!';
-  }
-
-  const zoomOut = interpolate(frame, [0, 149], [1.05, 1]);
-
-  return (
-    <AbsoluteFill style={{ transform: `scale(${zoomOut})`, transformOrigin: 'center center' }}>
-      <ClassroomBackground sceneTitle="শেষ রক্ষা!" />
-      <Teacher
-        frame={frame}
-        fps={fps}
-        isTalking={isTeacherTalking}
-        expression="angry"
-      />
-      <Student
-        frame={frame}
-        fps={fps}
-        isTalking={isStudentTalking}
-        expression="happy"
-      />
-      <SubtitleBox text={currentText} />
-    </AbsoluteFill>
-  );
-};
-
-// --- MAIN COMPONENT ---
 export const DynamicScene: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+
+  // Scene progress (0-1 per scene)
+  const scene1Progress = interpolate(frame, [0, 99], [0, 1], { extrapolate: "clamp" });
+  const scene2Progress = interpolate(frame, [100, 199], [0, 1], { extrapolate: "clamp" });
+  const scene3Progress = interpolate(frame, [200, 299], [0, 1], { extrapolate: "clamp" });
+
+  // Scene 1 animations
+  const zoomIn1 = spring({ frame: frame, fps, config: "gentle" }, { from: 1, to: 1.15, startFrame: 0, endFrame: 99 });
+  const teacherEntrance = spring({ frame: frame, fps, config: "stiff" }, { from: -200, to: 0, startFrame: 0, endFrame: 50 });
+  const studentEntrance = spring({ frame: frame, fps, config: "stiff" }, { from: 200, to: 0, startFrame: 10, endFrame: 60 });
+  const handRaise = spring({ frame: frame, fps, config: "wobbly" }, { from: 0, to: 120, startFrame: 30, endFrame: 80 });
+
+  // Scene 2 animations
+  const panToStudent = spring({ frame: frame, fps, config: "gentle" }, { from: 0, to: 1, startFrame: 100, endFrame: 130 });
+  const studentConfident = spring({ frame: frame, fps, config: "stiff" }, { from: 0, to: 1, startFrame: 120, endFrame: 150 });
+  const handLower = spring({ frame: frame, fps, config: "gentle" }, { from: 120, to: 0, startFrame: 110, endFrame: 140 });
+
+  // Scene 3 animations
+  const shockReaction = spring({ frame: frame, fps, config: "wobbly" }, { from: 0, to: 1, startFrame: 200, endFrame: 220 });
+  const glassesDrop = spring({ frame: frame, fps, config: "wobbly" }, { from: 0, to: 15, startFrame: 210, endFrame: 240 });
+  const eyeBulge = spring({ frame: frame, fps, config: "wobbly" }, { from: 1, to: 1.5, startFrame: 205, endFrame: 225 });
+  const zoomOut3 = spring({ frame: frame, fps, config: "gentle" }, { from: 1.15, to: 0.9, startFrame: 200, endFrame: 260 });
+  const headTilt = spring({ frame: frame, fps, config: "wobbly" }, { from: 0, to: -8, startFrame: 215, endFrame: 240 });
+
+  // Speech visibility
+  const showSpeech1 = frame >= 20 && frame <= 99;
+  const showSpeech2 = frame >= 120 && frame <= 199;
+  const showSpeech3 = frame >= 220 && frame <= 299;
+
+  // Camera transform
+  const cameraX = interpolate(panToStudent, [0, 1], [0, -150]);
+  const cameraY = interpolate(panToStudent, [0, 1], [0, 200]);
+  const cameraScale = zoomIn1 * zoomOut3;
+
   return (
-    <AbsoluteFill style={{ backgroundColor: '#000000' }}>
-      <Sequence from={0} durationInFrames={150}>
-        <Scene1 />
-      </Sequence>
-      <Sequence from={150} durationInFrames={150}>
-        <Scene2 />
-      </Sequence>
-      <Sequence from={300} durationInFrames={150}>
-        <Scene3 />
-      </Sequence>
+    <AbsoluteFill style={{ background: "#f8f9fa" }}>
+      <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+        <defs>
+          <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="4" stdDeviation="8" floodOpacity="0.15" />
+          </filter>
+        </defs>
+        <g
+          transform={`translate(${WIDTH/2 + cameraX}, ${HEIGHT/2 + cameraY}) scale(${cameraScale}) translate(${-WIDTH/2}, ${-HEIGHT/2})`}
+          filter="url(#shadow)"
+        >
+          <Background />
+          <Board x={850 + teacherEntrance} y={200} />
+          
+          <Teacher
+            scale={1}
+            glassesY={glassesDrop}
+            eyeScale={eyeBulge}
+            rotation={headTilt}
+            transform={`translate(${teacherEntrance}, 0)`}
+          />
+          
+          <Student
+            scale={1}
+            handRaise={handRaise - handLower}
+            confident={studentConfident > 0.5}
+            transform={`translate(${studentEntrance}, 0)`}
+          />
+          
+          {shockReaction > 0.1 && (
+            <ShockLines intensity={shockReaction} transform="translate(540, 490)" />
+          )}
+
+          {showSpeech1 && (
+            <SpeechBubble
+              x={540 + teacherEntrance}
+              y={350}
+              text="বলো তো, সকালে\u00A0উঠে\u00A0সবার আগে\u00A0কী\u00A0করতে\u00A0হয়?"
+              tail="down"
+              width={480}
+            />
+          )}
+          
+          {showSpeech2 && (
+            <SpeechBubble
+              x={540 + studentEntrance}
+              y={850}
+              text="স্যার, অ্যালার্ম বন্ধ\u00A0করে\u00A0আরো\u00A0পাঁচ\u00A0মিনিট\u00A0ঘুমাতে\u00A0হয়!"
+              tail="up"
+              width={520}
+            />
+          )}
+          
+          {showSpeech3 && (
+            <SpeechBubble
+              x={540 + teacherEntrance}
+              y={350}
+              text="বাহ! দারুণ\u00A0সিলেবাস,\u00A0কাল\u00A0থেকে\u00A0তুই-ই\u00A0ক্লাস\u00A0নিবি!"
+              tail="down"
+              width={500}
+            />
+          )}
+        </g>
+      </svg>
     </AbsoluteFill>
   );
 };
